@@ -1,0 +1,59 @@
+name: Build RetroFlatbed
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Link Visual Studio to the Build Tools path
+        shell: pwsh
+        run: |
+          # build.bat and make-installer.ps1 expect the Build Tools in their default folder
+          $tools = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools"
+          if (-not (Test-Path $tools)) {
+            $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+              -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            New-Item -ItemType Directory -Force (Split-Path $tools) | Out-Null
+            New-Item -ItemType Junction -Path $tools -Target $vs | Out-Null
+          }
+
+      - name: Build
+        shell: cmd
+        run: |
+          call build.bat || exit /b 1
+          call build.bat x86 || exit /b 1
+
+      - name: Test the TWAIN source with a simulated scanner
+        env:
+          RETROFLATBED_SIMULATE: 1
+        shell: cmd
+        run: build\twain_test.exe -ds build\RetroFlatbed.ds -x memory -m gray -d 16 -r 150 -o build\out.pgm
+
+      - name: Build installer
+        shell: powershell
+        run: ./make-installer.ps1 -SkipBuild
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: RetroFlatbed-windows-x64
+          path: dist/RetroFlatbedSetup.exe
+          if-no-files-found: error

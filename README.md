@@ -2,6 +2,8 @@
 
 # RetroFlatbed
 
+[![Build Status](https://github.com/mogeldev/RetroFlatbed/actions/workflows/build.yml/badge.svg)](https://github.com/mogeldev/RetroFlatbed/actions/workflows/build.yml)
+
 **Use your Canon CanoScan LiDE 20 scanner on Windows 11 again.**
 
 RetroFlatbed adds WIA and TWAIN support for the LiDE 20 on 64-bit Windows. Version **0.1.0**.
